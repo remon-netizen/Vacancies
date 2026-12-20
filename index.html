@@ -70,7 +70,7 @@ footer{border-top:1px solid var(--line);padding:16px;color:var(--mut);font-size:
 <p class="tabnote" id="tabnote"></p>
 <div class="bar">
 <input type="search" id="q" placeholder="Search title, company, keyword" aria-label="Search">
-<select id="area" aria-label="Area"><option value="">All areas</option><option>The Hague area</option><option>Rotterdam area</option><option>Amsterdam area</option><option>Utrecht area</option><option>Elsewhere</option></select>
+<select id="area" aria-label="Area"><option value="">All areas</option><option>The Hague area</option><option>Rotterdam area</option><option>Amsterdam area</option><option>Utrecht area</option><option>Randstad, city not given</option></select>
 <select id="sen" aria-label="Seniority"><option value="">Any seniority</option></select>
 <select id="sort" aria-label="Sort"><option value="match">Best match for you</option><option value="fit">Most HR-strategy focus</option><option value="new">Newest first</option></select>
 <label><input type="checkbox" id="hassal"> With salary</label>
@@ -126,7 +126,7 @@ addEventListener('claude:export',e=>e.detail.setRows('#list',view().map(j=>({Tit
 Promise.all([fetch('jobs.json').then(r=>r.json()),fetch('analysis.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([d,an])=>{jobs=d.jobs;meta=d.meta;AN=an||{};const PR=AN._profile;delete AN._profile;if(Array.isArray(PR)){$('prof').hidden=false;$('profbody').replaceChildren(...PR.map(x=>{const p=document.createElement('p');p.textContent=x;return p}))}if(!Object.keys(AN).length){$('sort').querySelector('[value=match]').remove()}
  [...new Set(jobs.map(j=>j.sen).filter(Boolean))].sort().forEach(s=>$('sen').insertAdjacentHTML('beforeend',`<option>${esc(s)}</option>`));
  const c=k=>jobs.filter(j=>j.lang===k).length;
- $('stats').innerHTML=`<div><span class="num">${c('en')}</span>no Dutch needed</div><div><span class="num">${c('maybe')}</span>worth a try</div><div><span class="num">${jobs.filter(j=>j.lang!=='nl'&&j.area==='The Hague area').length}</span>English-friendly in The Hague area</div><div><span class="num">${jobs.filter(j=>j.sal).length}</span>show a salary</div><div><span class="num">${esc(fmt(meta.updated))}</span>last updated</div>`;
+ $('stats').innerHTML=`<div><span class="num">${c('en')}</span>no Dutch needed</div><div><span class="num">${c('maybe')}</span>worth a try</div><div><span class="num">${jobs.filter(j=>(j.lang==='en'||j.lang==='maybe')&&j.area==='The Hague area').length}</span>English-friendly in The Hague area</div><div><span class="num">${jobs.filter(j=>j.sal).length}</span>show a salary</div><div><span class="num">${esc(fmt(meta.updated))}</span>last updated</div>`;
  $('foot').textContent=meta.note||'';
  render()}).catch(()=>{$('list').innerHTML='<p class="empty">Could not load the vacancy list.</p>'});
 }

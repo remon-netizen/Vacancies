@@ -13,29 +13,32 @@ JOBS, ANALYSIS = ROOT / 'jobs.json', ROOT / 'analysis.json'
 BASE = 'https://www.linkedin.com/jobs-guest/jobs/api'
 UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
 PAUSE = 25           # seconds between requests (LinkedIn only tolerates a slow pace)
-SEARCHES_PER_RUN = 64  # all query/location combinations; a run stops early if LinkedIn says slow down
-MAX_DETAILS = 40       # ads read per run; the rest wait for the next day
+SEARCHES_PER_RUN = 40  # query/location combinations per run; the next run continues where this one stopped
+MAX_DETAILS = 25       # ads read per run, before searching; the rest wait for the next day
 MAX_AGE_DAYS = 60    # drop vacancies posted longer ago than this
 
 QUERIES = ["HR strategy", "strategic HR", "HR business partner", "people strategy", "organizational development",
            "organisational development", "talent management", "strategic workforce planning", "HR advisor",
            "people and culture", "learning and development", "organizational psychologist", "HR policy advisor",
-           "employee experience", "change management HR", "HR consultant"]
+           "employee experience", "change management HR", "HR consultant", "HR manager", "head of people",
+           "people operations", "people lead"]
 LOCATIONS = ["The Hague, South Holland, Netherlands", "Amsterdam, North Holland, Netherlands",
              "Utrecht, Utrecht, Netherlands", "Rotterdam, South Holland, Netherlands"]
 
 INC = re.compile(r'hr|human|people|talent|organi[sz]|change|workforce|learning|l&d|culture|leadership|leiderschap|transformation|transformatie|verander|personeel|development|ontwikkel|capital|performance|employee|competentie|consultant', re.I)
-EXC = re.compile(r'planner|wfm|capaciteit|rooster|trainer|instructor|onderwijs|real time|forecast|agile|recruit|talent acquisition|process improvement|data services|database|rider|courier|store|delivery|ai coach|data en ai|clinical|resource coördinator|tactisch|operationeel|workday|afas|hcm|employee central|hr-it|hr it|hr tech|data consultant|cloud|implementat|compliance|employee relations|operations|total rewards|payroll|hr services|resource manager|optimisation|workforce management|tenure-track|hr officer|expert officer|in-store|content development|curriculum|learning architect|fsq|^consultant$|^\(senior\) consultant$|^junior consultant$|carwash|teamleider|regisseur|integration', re.I)
-INTERN = re.compile(r'\bintern\b|internship|\bstage\b|stagiair|afstudeer|traineeship|\btrainee\b|mastership|werkstudent|working student|student|graduate program|bijbaan', re.I)
-NL_TITLE = re.compile(r'adviseur|organisatie|medewerker|\buur\b|zoekt|ontwikkel|personeel|leiderschap|verander|opleid| bij |\bmens\b|hr-|directeur|loondienst|gemeente|zorg|ervaren|coördinator|procesbegeleider|teamleider|vacature|regio\b|programmamanager|competentie|talentmanager|publieke sector|strategie en|integraal|instroom|groep\b|sociaal|onderzoek|datagedreven|leren', re.I)
+EXC = re.compile(r'planner|wfm|capaciteit|rooster|trainer|instructor|onderwijs|real time|forecast|agile|recruit|talent acquisition|process improvement|data services|database|rider|courier|\bstore\b|delivery|ai coach|data en ai|clinical|resource coördinator|tactisch|operationeel|workday|afas|hcm|employee central|hr-it|hr it|hr tech|data consultant|cloud|implementat|payroll|resource manager|optimisation|workforce management|tenure-track|in-store|content development|curriculum|learning architect|fsq|supply chain operations|operations (coordinator|specialist|analyst)|^consultant$|^\(senior\) consultant$|^junior consultant$|carwash|teamleider|regisseur|integration', re.I)
+INTERN = re.compile(r'\bintern\b|internship|(?<![-\w])stage(?![-\w])|stagiair|afstudeer|traineeship|\btrainee\b|mastership|werkstudent|working student|student|graduate program|bijbaan', re.I)
+NL_TITLE = re.compile(r'adviseur|organisatie|medewerker|\buur\b|zoekt|ontwikkel|personeel|leiderschap|verander|opleid|\bmens\b|hr-(adviseur|businesspartner|consultant|manager|medewerker)|directeur|loondienst|gemeente|zorg|ervaren|coördinator|procesbegeleider|teamleider|vacature|programmamanager|competentie|talentmanager|publieke sector|strategie en|integraal|instroom|sociaal|onderzoek|datagedreven|leren|\bbij\b', re.I)
 
 def area(l):
-    for name, rx in [('The Hague area', r'hague|den haag|rijswijk|delft|leiden|zoetermeer|wassenaar|voorburg|leidschendam|nootdorp|westland|noordwijk|sassenheim|koudekerk|pijnacker|randstad'),
+    for name, rx in [('The Hague area', r'hague|den haag|rijswijk|delft|leiden|zoetermeer|wassenaar|voorburg|leidschendam|nootdorp|westland|noordwijk|sassenheim|koudekerk|pijnacker'),
                      ('Rotterdam area', r'rotterdam|schiedam|capelle|dordrecht|gouda|europoort|nieuwerkerk|papendrecht|bleiswijk|waddinxveen|klaaswaal|barendrecht|vlaardingen'),
-                     ('Amsterdam area', r'amsterdam|schiphol|hoofddorp|amstelveen|haarlem|diemen|westpoort|naarden|bussum|hilversum|almere|aalsmeer|north holland'),
+                     ('Amsterdam area', r'amsterdam|schiphol|hoofddorp|amstelveen|haarlem|diemen|westpoort|naarden|bussum|hilversum|almere|aalsmeer'),
                      ('Utrecht area', r'utrecht|nieuwegein|amersfoort|zeist|houten|maarssen|leusden|bunnik|doorn|woudenberg|bilthoven')]:
         if re.search(rx, l, re.I):
             return name
+    if re.search(r'randstad|south holland|north holland|utrecht area|netherlands', l, re.I):
+        return 'Randstad, city not given'
     return 'Elsewhere'
 
 TAGS = [('Strategy', r'strateg'), ('Org development', r'organi[sz]ational development|organisatieontwikkeling|organisatieontwerp|\bod\b'),
@@ -52,14 +55,14 @@ def fit_score(t, desc, a):
     if re.search(r'psycholog|mental', T): f += 2
     if len(re.findall('strateg', D)) >= 3: f += 1
     if re.search(r'psycholog|organi[sz]ational development', D): f += 1
-    if a == 'The Hague area': f += 1
+    if a == 'The Hague area': f += 2
     return f
 
 NLW = set('de het een en van je jij wij voor met zijn naar ons onze jouw werk bij die dat niet ook wat als heb hebt wordt binnen waar vacature'.split())
 ENW = set('the and you we with for our to your are is will of in this role team'.split())
 SOFT = re.compile(r'plus|advantage|nice to have|nice-to-have|bonus|prefer|asset|beneficial|desirable|helpful|appreciated|ideally|willing(ness)? to learn|learn(ing)? dutch|welcome|is an added', re.I)
 HARD = re.compile(r'fluen|native|required|must|proficien|excellent|good command|strong command|business[- ]level|\bc1\b|\bc2\b|\bb2\b|working knowledge|dutch and english|english and dutch|dutch & english|speak|written and (verbal|spoken)|mastery|essential|mandatory|both|level of dutch|command of', re.I)
-LANGW = re.compile(r'language|speak|fluen|native|proficien|command|written|spoken|verbal|level', re.I)
+LANGW = re.compile(r'language|speak|fluen|native|proficien|command|written|spoken|verbal|level|communicat|skills', re.I)
 
 def classify(desc):
     words = re.findall(r'[a-zà-ÿ]+', desc.lower())
@@ -69,14 +72,17 @@ def classify(desc):
     t = re.sub(r'\s+', ' ', desc)
     if re.search(r'dutch is not required|no dutch|dutch not required|not need(ed)? dutch|dutch is not a must|dutch is not necessary|dutch is not mandatory', t, re.I):
         return 'en', 'The ad says Dutch is not required.'
-    wins = [(t[max(0, m.start()-70):m.start()+70], t[max(0, m.start()-90):m.start()+90].strip()) for m in re.finditer(r'\bdutch\b|nederlands', t, re.I)]
+    sents = [x.strip() for x in re.split(r'(?<=[.;!?])\s+|\n|(?<=[a-z)])(?=[A-Z][a-z])', desc) if re.search(r'\bdutch\b|nederlands', x, re.I)]
+    wins = [(x[:200], x[:180]) for x in sents]
     if not wins:
         return 'en', 'Written in English, with no mention of Dutch.'
     rel = [w for w in wins if LANGW.search(w[0])]
     if not rel:
         return 'en', 'Written in English. "Dutch" only appears as Dutch market or law, not as a language requirement.'
     quote = '… ' + ' … '.join(w[1] for w in rel[:2]) + ' …'
-    strict = re.search(r'(fluen|proficien|excellent|native|command)(?:(?!english)[^.]){0,60}\bdutch\b|\bdutch\b[^.]{0,20}\b(is )?(required|mandatory|essential|a must)', t, re.I)
+    strict = re.search(r'(fluen|proficien|excellent|native|command|communicat|speak|written|verbal)(?:(?!english)[^.]){0,60}\bdutch\b'
+                       r'|(fluen|proficien|excellent|native|command|communicat|speak|written|verbal)[^.]{0,60}\b(english and dutch|english & dutch|english/dutch)\b'
+                       r'|\bdutch( language| language skills| skills| proficiency)?\s+(is\s+)?(required|mandatory|essential|a must)', t, re.I)
     tail = t[strict.end():strict.end() + 30] if strict else ''
     if strict and not SOFT.search(tail) and not re.match(r'\s*(and/or|/|or)\b', tail, re.I):
         return 'nl', 'Asks for Dutch: ' + quote
@@ -95,7 +101,8 @@ def num(s, k):
 
 def salary(desc):
     t = re.sub(r'\s+', ' ', desc)
-    rx = re.compile(r'(?:€|eur|euro)\s?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s?(k)?\s*(?:-|–|tot|to|and|en)\s*(?:€|eur)?\s?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s?(k)?(.{0,40})', re.I)
+    t = re.sub(r'(\d),(00|-)(?!\d)', r'\1', t)          # € 4.500,00 / € 4.500,-  ->  € 4.500
+    rx = re.compile(r'(?:€|eur|euro)\s?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s?(k)?\s*(?:-|–|tot|to|and|en)\s*(?:max\.?\s*)?(?:€|eur)?\s?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s?(k)?(.{0,40})', re.I)
     for m in rx.finditer(t):
         lo, hi = num(m.group(1), m.group(2) or m.group(4)), num(m.group(3), m.group(4))
         if lo > hi or hi < 1000:
@@ -105,11 +112,14 @@ def salary(desc):
         if per == 'month' and hi > 15000:
             continue
         return f'€{lo:,.0f}–{hi:,.0f} per {per}'.replace(',', '.')
-    m = re.search(r'(?:tot|up to|max(?:imaal)?)\s?€\s?(\d{1,3}(?:[.,]\d{3})+)', t, re.I)
+    m = re.search(r'(?:tot|up to|max(?:imaal)?)\.?\s?(?:max(?:imaal)?\.?\s?)?€\s?(\d{1,3}(?:[.,]\d{3})+)', t, re.I)
     if m:
         hi = num(m.group(1), None)
         if 1500 < hi < 15000:
             return f'up to €{hi:,.0f} per month'.replace(',', '.')
+    m = re.search(r'\bschaal\s?(\d{1,2})\b', t, re.I)
+    if m:
+        return f'Dutch government pay scale {m.group(1)}'
     return ''
 
 LIMITED = {'n': 0}   # consecutive rate-limit answers
@@ -184,16 +194,63 @@ def detail(job):
     comp = re.search(r'compensation__salary[^>]*>(.*?)<', body, re.S)
     return desc, crit, (html.unescape(comp.group(1)).strip() if comp else '')
 
+def new_job(j, today):
+    a = area(j['l'])
+    nl = bool(NL_TITLE.search(j['t']))
+    return dict(id=j['id'], t=j['t'], c=j['c'], l=j['l'].split(',')[0], d=j['d'], area=a,
+                lang='nl' if nl else 'unk',
+                why='The job title is in Dutch, so the work is probably in Dutch (not checked yet).' if nl else 'The full ad has not been checked for Dutch yet.',
+                sen='', fit=fit_score(j['t'], '', a), tags=tags_for(j['t'], ''),
+                u=f"https://www.linkedin.com/jobs/view/{j['id']}/", added=today)
+
+def tags_for(title, desc):
+    """Tags from the title first, then the ad, so the most telling ones survive the cap of four."""
+    t, d = title.lower(), desc.lower()
+    first = [n for n, rx in TAGS if re.search(rx, t)]
+    rest = [n for n, rx in TAGS if n not in first and len(re.findall(rx, d)) >= 2]
+    return (first + rest)[:4]
+
+def dedupe(jobs):
+    """Agencies repost the same vacancy; keep the newest per title and company."""
+    best = {}
+    for j in sorted(jobs.values(), key=lambda j: j.get('d') or '', reverse=True):
+        best.setdefault((j['t'].strip().lower(), j['c'].strip().lower()), j)
+    return {j['id']: j for j in best.values()}
+
 def main():
     import analysis_rules
     today = dt.date.today().isoformat()
     data = json.loads(JOBS.read_text()) if JOBS.exists() else {'meta': {}, 'jobs': []}
     an = json.loads(ANALYSIS.read_text()) if ANALYSIS.exists() else {}
     jobs = {j['id']: j for j in data['jobs']}
-    # drop internships and too-old vacancies
     cutoff = (dt.date.today() - dt.timedelta(days=MAX_AGE_DAYS)).isoformat()
-    for id_ in [i for i, j in jobs.items() if INTERN.search(j['t']) or (j.get('d') and j['d'] < cutoff)]:
-        jobs.pop(id_); an.pop(id_, None)
+    for id_ in [i for i, j in jobs.items() if INTERN.search(j['t']) or (j.get('d') and j['d'] < cutoff) or j['area'] == 'Elsewhere']:
+        jobs.pop(id_)
+
+    # 1. Read ads first (unchecked first, then the ones checked longest ago, to catch closed vacancies).
+    queue = sorted(jobs.values(), key=lambda j: (j.get('chk') is not None, j['lang'] != 'unk', j.get('chk') or ''))
+    read = removed = 0
+    for j in queue[:MAX_DETAILS]:
+        r = detail(j)
+        if r == 'error':
+            print('rate limited, stopping ad reading early')
+            break
+        if r == 'gone':
+            jobs.pop(j['id']); removed += 1; continue
+        desc, crit, comp = r
+        j['chk'] = today; read += 1
+        if desc:
+            j['lang'], j['why'] = classify(desc)
+            j['sal'] = comp or salary(desc)
+            j['fit'] = fit_score(j['t'], desc, j['area'])
+            j['tags'] = tags_for(j['t'], desc)
+        sen = crit.get('Seniority level', '')
+        j['sen'] = '' if sen == 'Not Applicable' else sen
+        if INTERN.search(sen):
+            jobs.pop(j['id'])
+
+    # 2. Then search for new vacancies, continuing where the previous run stopped.
+    LIMITED.update(n=0, waited=False)
     added = 0
     cursor = data['meta'].get('cursor', 0)
     found, done = search(cursor)
@@ -201,46 +258,20 @@ def main():
     for id_, j in found.items():
         if id_ in jobs or not j['t'] or not INC.search(j['t']) or EXC.search(j['t']) or INTERN.search(j['t']):
             continue
-        a = area(j['l'])
-        if a == 'Elsewhere':
+        if area(j['l']) == 'Elsewhere':
             continue
-        nl = bool(NL_TITLE.search(j['t']))
-        jobs[id_] = dict(id=id_, t=j['t'], c=j['c'], l=j['l'].split(',')[0], d=j['d'], area=a,
-                         lang='nl' if nl else 'unk', why='The job title is in Dutch, so the work is in Dutch.' if nl else 'The full ad has not been checked for Dutch yet.',
-                         sen='', fit=fit_score(j['t'], '', a), tags=[n for n, rx in TAGS if re.search(rx, j['t'].lower())][:4],
-                         u=f'https://www.linkedin.com/jobs/view/{id_}/', added=today)
+        jobs[id_] = new_job(j, today)
         added += 1
-    # read ads: unchecked first, then the ones checked longest ago (to catch closed vacancies)
-    queue = sorted(jobs.values(), key=lambda j: (j.get('chk') is not None, j['lang'] != 'unk', j.get('chk') or ''))
-    read = removed = 0
-    LIMITED['n'] = 0
-    time.sleep(30)
-    for j in queue[:MAX_DETAILS]:
-        r = detail(j)
-        if r == 'error':
-            break
-        if r == 'gone':
-            jobs.pop(j['id']); an.pop(j['id'], None); removed += 1; continue
-        desc, crit, comp = r
-        j['chk'] = today; read += 1
-        if desc:
-            if not NL_TITLE.search(j['t']):
-                j['lang'], j['why'] = classify(desc)
-            j['sal'] = comp or salary(desc)
-            j['fit'] = fit_score(j['t'], desc, j['area'])
-            j['tags'] = [n for n, rx in TAGS if re.search(rx, (j['t'] + ' ' + desc).lower())][:4]
-        sen = crit.get('Seniority level', '')
-        j['sen'] = '' if sen == 'Not Applicable' else sen
-        if INTERN.search(sen):
-            jobs.pop(j['id']); an.pop(j['id'], None); continue
+
+    jobs = dedupe(jobs)
+    an = {i: (a if not a.get('auto') else analysis_rules.analyse(jobs[i])) for i, a in an.items() if i in jobs}
     for j in jobs.values():
-        if j['id'] not in an or an[j['id']].get('auto'):
-            an[j['id']] = analysis_rules.analyse(j)
+        an.setdefault(j['id'], analysis_rules.analyse(j))
     data['jobs'] = sorted(jobs.values(), key=lambda j: j.get('d') or '', reverse=True)
-    data['meta'] = dict(updated=today, cursor=cursor, note='Updated several times a day from LinkedIn job search: vacancies posted within about 25 km (15 miles) of The Hague, Rotterdam, Amsterdam and Utrecht. Closed vacancies and ones older than 60 days drop off. The Dutch requirement and salary are read from each ad automatically, so always double-check the ad itself.')
+    data['meta'] = dict(updated=today, cursor=cursor, note='Updated daily from LinkedIn job search: vacancies posted within about 25 km (15 miles) of The Hague, Rotterdam, Amsterdam and Utrecht. Closed vacancies and ones older than 60 days drop off. The Dutch requirement and salary are read from each ad automatically, a few dozen ads a day, so always double-check the ad itself. Match notes are based on the job title.')
     JOBS.write_text(json.dumps(data, ensure_ascii=False))
     ANALYSIS.write_text(json.dumps(an, ensure_ascii=False))
-    print(f'added {added}, read {read}, removed {removed}, total {len(jobs)}')
+    print(f'read {read}, removed {removed}, searched {done}, added {added}, total {len(jobs)}')
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).parent))
